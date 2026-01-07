@@ -3,23 +3,30 @@ package main
 import (
 	"fmt"
 	"log"
-	"os"
 	"io"
 	"bufio"
 	"net"
 )
 
 func main() {
-	msg, err := os.Open("message.txt")
+	conn, err := net.Listen("tcp", ":42069")
+	defer conn.Close()
 	if err != nil {
-		log.Fatalf("Failed to read file: %v", err)
+		log.Fatalf("Failed to listen on port 42069: %v", err)
 	}
-	defer msg.Close()
-
-	lines := getLinesChannel(msg)
-
-	for line := range lines {
-		fmt.Println("read:", line)
+	for {
+		msg, err := conn.Accept()
+		if err != nil {
+			log.Printf("Failed to accept connection: %v", err)
+			continue
+		}
+		fmt.Println("Accepted connection from", msg.RemoteAddr())
+		lines := getLinesChannel(msg)
+		for line := range lines {
+			fmt.Println(line)
+		}
+		msg.Close()
+		fmt.Println("Closed connection from", msg.RemoteAddr())
 	}
 }
 
@@ -30,11 +37,8 @@ func getLinesChannel(f io.ReadCloser) <-chan string {
 		for scanner := bufio.NewScanner(f); scanner.Scan(); {
 			ch <- scanner.Text()
 		}
+		f.Close()
 		close(ch)
 	} ()
 	return ch
-}
-
-func sandbox() {
-	conn, err := net.Listen("tcp", ":8080")
 }
